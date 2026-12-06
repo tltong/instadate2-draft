@@ -1,0 +1,14 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+   match /uploads/{uid}/{id} {
+     allow create: if request.auth != null && request.auth.uid == uid
+       && firestore.exists(/databases/(default)/documents/accounts/$(uid))
+       && firestore.get(/databases/(default)/documents/accounts/$(uid)).data.status == 'active'
+       && id.matches('[a-f0-9-]{36}')
+       && request.resource.size > 0 && request.resource.size <= 2 * 1024 * 1024
+       && request.resource.contentType.matches('image/(jpeg|png|webp)');
+     allow read,update,delete: if false;
+   }
+ }
+}
