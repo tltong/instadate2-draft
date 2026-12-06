@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const Accounts=require('../features/accounts'), Wallet=require('../features/wallet'), Life=require('../features/lifecycle'), Dates=require('../features/dates'), Safety=require('../features/safety'), Chat=require('../features/chat'), P=require('../features/date-policy');
+const Accounts=require('../features/accounts/onboarding/onboarding_module'), Wallet=require('../features/payments/token_wallet/token_wallet_module'), Life=require('../features/dating/date_lifecycle/date_lifecycle_module'), Dates=require('../features/dating/date_objects/date_objects_module'), Safety=require('../features/safety/safety_module'), Chat=require('../features/chat/chat_module'), P=require('../features/dating/date_objects/date_objects_module');
 function memory() {
  let records=new Map();
  const copy=v=>v==null?null:structuredClone(v);
@@ -30,6 +30,7 @@ async function setup({withoutTokens=[]}={}){
  const clock=()=>now, media={check:async()=>true,read:async()=>({type:'image/jpeg',data:'fake'})},a=Accounts.feature(db,media,clock);
  const events=Life.feature(db,clock),dates=Dates.feature(db,{resolveVenueForDate:async(u,{placeId})=>({placeId,country:'MY',timeZone:'Asia/Kuala_Lumpur'}),
     venueForGuest:async()=>({venue:'Test (private)',address:'123 Venue St'})},media,events,clock);
+ const discovery=require('../features/dating/date_discovery/date_discovery_module').feature(db,clock);
  const chat=Chat.feature(db,media,clock);
  const safety=Safety.feature(db,events,{delete:async()=>{}},clock);
  async function user(u,fields={},birthYear=1990,complete=true){
@@ -46,8 +47,8 @@ async function setup({withoutTokens=[]}={}){
  }
  const run=(f,u,d,extra={})=>events[f](u,{dateId:d,requestId:'action'+(++n),...extra});
  const bal=async u=>(await db.get(Wallet.wallet(u)))?.balance??0;
- const browse=(u='guest',x={})=>dates.listDiscoverableDates(u,{country:'MY',city:'KL',...x});
- return {db,a,events,dates,chat,safety,clock,at:x=>now=x,user,create,run,bal,browse};
+ const browse=(u='guest',x={})=>discovery.listDiscoverableDates(u,{country:'MY',city:'KL',...x});
+ return {db,a,events,dates,discovery,chat,safety,clock,at:x=>now=x,user,create,run,bal,browse};
 }
 test('calendar-year eligibility updates quickly and required fields and photos enforced',async()=>{
  const h=await setup();
@@ -67,7 +68,7 @@ test('discovery redacts venue and private profile fields, keeps own applied badg
  assert.deepEqual((await h.browse('guest',{whoPays:'Guest pays'})).dates,[]);
  const [v]=(await h.browse()).dates;
  assert.equal(v.dateId,d);assert.equal(v.placeId,undefined);assert.equal(v.host.displayName,'host');
- const p=await h.dates.getDiscoveryHostProfile('guest',{dateId:d});
+ const p=await h.discovery.getDiscoveryHostProfile('guest',{dateId:d});
  assert.equal(p.fullName,undefined);assert.equal(p.birthYear,undefined);
  await h.run('applyForDate','guest',d);
  assert.equal((await h.browse()).dates[0].status,'applied');
@@ -154,4 +155,12 @@ test('checkout stays disabled',async()=>{
  const h=await setup(),w=Wallet.feature(h.db,h.clock);
  await assert.rejects(w.startTokenPurchase(),{code:'failed-precondition'});
  assert.equal((await w.listTokenPacks('guest'))[3].amountMinor,1500);
+});
+
+test('direct Discovery detail obeys the same privacy and visibility rules',async()=>{
+ const h=await setup(),d=await h.create();
+ assert.equal((await h.discovery.getDiscoverableDate('guest',{dateId:d})).placeId,undefined);
+ await assert.rejects(h.discovery.getDiscoverableDate('host',{dateId:d}),{code:'not-found'});
+ await h.run('applyForDate','guest',d);await h.run('acceptApplicant','host',d,{guestId:'guest'});
+ await assert.rejects(h.discovery.getDiscoverableDate('guest2',{dateId:d}),{code:'not-found'});
 });

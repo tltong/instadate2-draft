@@ -1,29 +1,23 @@
 'use strict';
-const {initializeApp}=require('firebase-admin/app');
-const {getFirestore,FieldPath}=require('firebase-admin/firestore');
-const {getStorage}=require('firebase-admin/storage');
-const {getAuth}=require('firebase-admin/auth');
 const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const {onSchedule}=require('firebase-functions/v2/scheduler');
 const {defineSecret}=require('firebase-functions/params');
 const logger=require('firebase-functions/logger');
-const {firestoreStore}=require('./shared/store');
 const {AppError,need}=require('./shared/errors');
-const accounts=require('./features/accounts');
-const {createMedia}=require('./features/media');
-const app=initializeApp();
-const db=getFirestore(app),store=firestoreStore(db,FieldPath),clock=Date.now;
-const storage=getStorage(app);
-const media=createMedia({file:path=>storage.bucket(process.env.MEDIA_BUCKET||(process.env.FUNCTIONS_EMULATOR==='true'?(process.env.GCLOUD_PROJECT||'demo-instadate2')+'.appspot.com':undefined)).file(path)});
-const life=require('./features/lifecycle').feature(store,clock);
-const places=require('./features/places').feature(store,clock);
+const {createFirebaseServices}=require('./utils/firebase/firebase_module');
+const accounts=require('./features/accounts/onboarding/onboarding_module');
+const {store,media,auth}=createFirebaseServices(),clock=Date.now;
+const life=require('./features/dating/date_lifecycle/date_lifecycle_module').feature(store,clock);
+const places=require('./features/dating/venues/venues_module').feature(store,clock);
+const discovery=require('./features/dating/date_discovery/date_discovery_module').feature(store,clock);
 const endpoints={
   ...accounts.feature(store,media,clock),
-  ...require('./features/dates').feature(store,places,media,life,clock),
-  ...require('./features/wallet').feature(store,clock),
-  ...require('./features/chat').feature(store,media,clock),
-  ...require('./features/notifications').feature(store,clock),
-  ...require('./features/safety').feature(store,life,{delete:u=>getAuth(app).deleteUser(u)},clock),
+  ...require('./features/dating/date_objects/date_objects_module').feature(store,places,media,life,clock,discovery),
+  listDiscoverableDates:discovery.listDiscoverableDates,getDiscoverableDate:discovery.getDiscoverableDate,getDiscoveryHostProfile:discovery.getDiscoveryHostProfile,
+  ...require('./features/payments/token_wallet/token_wallet_module').feature(store,clock),
+  ...require('./features/chat/chat_module').feature(store,media,clock),
+  ...require('./features/notifications/notifications_module').feature(store,clock),
+  ...require('./features/safety/safety_module').feature(store,life,auth,clock),
   searchVenues:places.searchVenues,getVenueDetails:places.getVenueDetails,
   applyForDate:life.applyForDate,inviteToDate:life.inviteToDate,declineInvitation:life.declineInvitation,
   acceptApplicant:life.acceptApplicant,declineAcceptance:life.declineAcceptance,confirmDate:life.confirmDate,

@@ -8,9 +8,17 @@ Requirements: Node 22, Java 21, and Firebase CLI. Install function dependencies 
 
 Run `npm test --prefix functions` for domain tests. For Auth/Firestore/Storage integration without the Functions HTTP relay, run `firebase emulators:exec --project demo-instadate2 --only auth,firestore,storage 'node scripts/emulator-smoke.mjs --direct'`. To inspect protected admin features in an emulator, grant your test user the Firebase custom claim `admin: true` using the Admin SDK connected to the Auth emulator, then sign in again. No client permission grants.
 
+## Page and feature folders
+
+Each screen is a separate HTML document in `public/features/<area>/<feature>/pages/<page>/` (standalone features omit the area). Firebase Auth remains signed in across requests. The pages have real links and reload independently; protected date details still go through authenticated endpoints. Start at the root, or open [Discovery](public/features/dating/date_discovery/pages/discover/discover.html), [My Dates](public/features/dating/date_objects/pages/my-dates/my-dates.html), [Profile](public/features/accounts/profile_management/pages/profile/profile.html), [Wallet](public/features/payments/token_wallet/pages/wallet/wallet.html), or [Inbox](public/features/notifications/pages/inbox/inbox.html).
+
+- Backend modules are in `functions/features/`. Import other features through their named `*_module.js` entry points. Date Objects and Date Discovery are separate modules.
+- Firebase setup and SDK operations are in `functions/utils/firebase/` and `public/utils/firebase/`, not page scripts. The backend feature layer uses the shared data-access adapter and feature-owned record paths.
+- `public/app.js` is the shared controller; page renderers are in their owning feature folders. `public/utils/navigation/routes.mjs` maps the physical pages.
+
 ## Boundaries
 
-- `functions/index.js`: thin authenticated callable wrappers. Date feature, lifecycle, wallet, chat, safety, notifications, and accounts own their rules; `shared/store.js` provides Firestore operations. Web and later native clients can reuse callables.
+- `functions/index.js`: thin authenticated callable wrappers. Date feature, lifecycle, wallet, chat, safety, notifications, and accounts own their rules; `utils/firebase/firestore.js` provides Firestore operations. Web and later native clients can reuse callables.
 - Onboarding: email/password or Google; no verification-email gate; private self-reported birth year, immediate calendar-year eligibility, complete profile needed for date interaction. Photos uploaded to private Storage and fetched through authorized app operations. Three profile photos exactly; private full name and birth year, separate display name.
 - Date objects: no drafts, selected Places venue, required original dropdowns with a custom type option, optional public comment. Venue ID is private until accepted; date details lock on first invitation/application. Provider display data is retrieved as needed, not copied into date records.
 - Discovery: one city; filters for date range/type/payer/prestige/Open To; soonest first; filter confirmed conflicts below 120 minutes. Open applications and invitations can appear with viewer-specific badges. Your own dates stay in My Dates. Discovery returns area rather than the provider's exact venue fields.

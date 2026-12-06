@@ -11,6 +11,7 @@ jobs:
         with:
           node-version: 22
       - run: npm test --prefix functions
+      - run: node --test scripts/pages.test.mjs
       - run: find public -name '*.js' -exec sh -c 'node --input-type=module --check < "$1"' _ {} \;
   firebase-smoke:
     runs-on: ubuntu-latest

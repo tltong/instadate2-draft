@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-screen="login">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · InstaDate2</title>
+  <link rel="stylesheet" href="/utils/ui/styles.css">
+</head>
+<body>
+  <header><a class="brand" href="/">InstaDate2</a><nav id="nav" aria-label="Main navigation"></nav></header>
+  <main>
+    <h1 id="page-title">Sign in</h1>
+    <p class="fine">Find a real date with a time and a place.</p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="page" aria-labelledby="page-title"><p>Loading…</p></section>
+  </main>
+  <template id="sign-in-form">
+    <form id="auth">
+      <div class="fields">
+        <label>Email<input type="email" name="email" autocomplete="email" required></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required minlength="6"></label>
+      </div>
+      <label>Mode<select name="mode"><option value="signIn">Sign in</option><option value="register">Create account</option></select></label>
+      <div class="actions"><button type="submit">Continue</button></div>
+    </form>
+    <button type="button" data-action="google">Continue with Google</button>
+  </template>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
